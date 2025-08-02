@@ -4,10 +4,16 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 )
 
 const CLRF = "\r\n"
+
+func getSupportedRoutes() []string {
+	return []string{"/", "echo"}
+}
 
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -18,34 +24,51 @@ func main() {
 		fmt.Println("Failed to bind to port 4221")
 		os.Exit(1)
 	}
+
 	defer l.Close()
-
-	conn, err := l.Accept()
-	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
+	for {
+		conn, err := l.Accept()
+		if err != nil {
+			fmt.Println("Error accepting connection: ", err.Error())
+			os.Exit(1)
+		}
+		handleClient(conn)
 	}
+}
 
+func handleClient(conn net.Conn) {
+	defer conn.Close()
 	buf := make([]byte, 1024)
-	_, err = conn.Read(buf)
+	_, err := conn.Read(buf)
 	if err != nil {
-		fmt.Println("Error accepting connection: ", err)
+		fmt.Println("Error reading from connection: ", err.Error())
 	}
 
 	req := string(buf)
 	lines := strings.Split(req, CLRF)
 	path := strings.Split(lines[0], " ")[1]
+	// Grabs base path such as /echo/{val}
+	basePath := strings.Split(path, "/")[1]
 
 	var res string
-	if path == "/" {
-		res = "HTTP/1.1 200 OK\r\n\r\n"
+	supportedRoutes := getSupportedRoutes()
+
+	if slices.Contains(supportedRoutes, basePath) || slices.Contains(supportedRoutes, path) {
+		//res = "HTTP/1.1 200 OK" + CLRF + CLRF
+		switch basePath {
+		case "echo":
+			parameter := strings.Split(path, "/")[2]
+			res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(parameter)) + CLRF + CLRF + parameter
+		default:
+			res = "HTTP/1.1 200 OK" + CLRF + CLRF
+		}
+
 	} else {
-		res = "HTTP/1.1 404 Not Found\r\n\r\n"
+		res = "HTTP/1.1 404 Not Found" + CLRF + CLRF
 	}
 
 	_, err = conn.Write([]byte(res))
 	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
+		fmt.Println("Error writing to connection: ", err.Error())
 	}
 }
