@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const CLRF = "\r\n"
+const CRLF = "\r\n"
 
 func getSupportedRoutes() []string {
 	return []string{"/", "echo", "user-agent", "files"}
@@ -49,7 +49,7 @@ func handleClient(conn net.Conn, directory string) {
 	}
 
 	req := string(buf)
-	lines := strings.Split(req, CLRF)
+	lines := strings.Split(req, CRLF)
 	path := strings.Split(lines[0], " ")[1]
 	// Grabs base path such as /echo/{val}
 	basePath := strings.Split(path, "/")[1]
@@ -61,29 +61,29 @@ func handleClient(conn net.Conn, directory string) {
 		switch basePath {
 		case "echo":
 			parameter := getParameter(path)
-			res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(parameter)) + CLRF + CLRF + parameter
+			res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(parameter)) + CRLF + CRLF + parameter
 		case "user-agent":
 			for _, val := range lines {
 				if strings.Contains(strings.ToLower(val), "user-agent") {
 					userAgent := strings.Split(val, " ")[1]
-					res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CLRF + CLRF + userAgent
+					res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CRLF + CRLF + userAgent
 				}
 			}
 		case "files":
 			fileName := getParameter(path)
 			data := readFile(directory, fileName)
 			if len(data) > 0 {
-				res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: application/octet-stream" + CLRF + "Content-Length: " + strconv.Itoa(len(data)) + CLRF + CLRF + data
+				res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
 			} else {
-				res = "HTTP/1.1 404 Not Found" + CLRF + CLRF
+				res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 			}
 
 		default:
-			res = "HTTP/1.1 200 OK" + CLRF + CLRF
+			res = "HTTP/1.1 200 OK" + CRLF + CRLF
 		}
 
 	} else {
-		res = "HTTP/1.1 404 Not Found" + CLRF + CLRF
+		res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 	}
 
 	_, err = conn.Write([]byte(res))
