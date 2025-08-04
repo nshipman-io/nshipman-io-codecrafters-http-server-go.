@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"slices"
@@ -11,7 +11,7 @@ import (
 )
 
 const CLRF = "\r\n"
-const STATIC_FILES = "/tmp/"
+const STATIC_FILES = ""
 
 func getSupportedRoutes() []string {
 	return []string{"/", "echo", "user-agent", "files"}
@@ -96,21 +96,24 @@ func getParameter(p string) string {
 }
 
 func readFile(file string) string {
-	f, err := os.Open(STATIC_FILES + file)
+	dirPath := "." // Current directory
+
+	entries, err := os.ReadDir(dirPath)
+	if err != nil {
+		log.Fatalf("Failed to read directory: %v", err)
+	}
+
+	fmt.Printf("Contents of directory '%s':\n", dirPath)
+	for _, entry := range entries {
+		fmt.Println(entry.Name())
+	}
+
+	b, err := os.ReadFile(STATIC_FILES + file)
 	if err != nil {
 		fmt.Println("Error opening file: ", err.Error())
 		return ""
 	}
-	defer f.Close()
 
-	reader := bufio.NewReader(f)
-	data := make([]byte, 1024)
-	_, err = reader.Read(data)
-	if err != nil {
-		fmt.Println("Error reading from file: ", err.Error())
-		return ""
-	}
-
-	return string(data)
+	return string(b)
 
 }
