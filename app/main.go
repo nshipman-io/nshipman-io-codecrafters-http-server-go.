@@ -1,8 +1,8 @@
 package main
 
 import (
+	"flag"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"slices"
@@ -20,6 +20,7 @@ func getSupportedRoutes() []string {
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Println("Logs from your program will appear here!")
+	directory := flag.String("directory", "", "Directory to serve files from")
 
 	l, err := net.Listen("tcp", "0.0.0.0:4221")
 	if err != nil {
@@ -34,11 +35,11 @@ func main() {
 			fmt.Println("Error accepting connection: ", err.Error())
 			os.Exit(1)
 		}
-		go handleClient(conn)
+		go handleClient(conn, *directory)
 	}
 }
 
-func handleClient(conn net.Conn) {
+func handleClient(conn net.Conn, directory string) {
 	defer conn.Close()
 	buf := make([]byte, 1024)
 	_, err := conn.Read(buf)
@@ -69,7 +70,7 @@ func handleClient(conn net.Conn) {
 			}
 		case "files":
 			fileName := getParameter(path)
-			data := readFile(fileName)
+			data := readFile(directory, fileName)
 			if len(data) > 0 {
 				res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: application/octet-stream" + CLRF + "Content-Length: " + strconv.Itoa(len(data)) + CLRF + CLRF + data
 			} else {
@@ -95,20 +96,9 @@ func getParameter(p string) string {
 	return strings.Split(p, "/")[2]
 }
 
-func readFile(file string) string {
-	dirPath := "." // Current directory
+func readFile(directory string, file string) string {
 
-	entries, err := os.ReadDir(dirPath)
-	if err != nil {
-		log.Fatalf("Failed to read directory: %v", err)
-	}
-
-	fmt.Printf("Contents of directory '%s':\n", dirPath)
-	for _, entry := range entries {
-		fmt.Println(entry.Name())
-	}
-
-	b, err := os.ReadFile(STATIC_FILES + file)
+	b, err := os.ReadFile(directory + file)
 	if err != nil {
 		fmt.Println("Error opening file: ", err.Error())
 		return ""
