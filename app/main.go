@@ -12,7 +12,7 @@ import (
 const CLRF = "\r\n"
 
 func getSupportedRoutes() []string {
-	return []string{"/", "echo"}
+	return []string{"/", "echo", "user-agent"}
 }
 
 func main() {
@@ -58,6 +58,13 @@ func handleClient(conn net.Conn) {
 		case "echo":
 			parameter := strings.Split(path, "/")[2]
 			res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(parameter)) + CLRF + CLRF + parameter
+		case "user-agent":
+			for _, val := range lines {
+				if strings.Contains(strings.ToLower(val), "user-agent") {
+					userAgent := strings.Split(val, " ")[1]
+					res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CLRF + CLRF + userAgent
+				}
+			}
 		default:
 			res = "HTTP/1.1 200 OK" + CLRF + CLRF
 		}
