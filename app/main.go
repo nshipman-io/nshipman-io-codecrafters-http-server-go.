@@ -54,7 +54,6 @@ func handleClient(conn net.Conn) {
 	supportedRoutes := getSupportedRoutes()
 
 	if slices.Contains(supportedRoutes, basePath) || slices.Contains(supportedRoutes, path) {
-		//res = "HTTP/1.1 200 OK" + CLRF + CLRF
 		switch basePath {
 		case "echo":
 			parameter := strings.Split(path, "/")[2]
