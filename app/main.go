@@ -11,6 +11,7 @@ import (
 )
 
 const CLRF = "\r\n"
+const STATIC_FILES = "/tmp/"
 
 func getSupportedRoutes() []string {
 	return []string{"/", "echo", "user-agent", "files"}
@@ -95,7 +96,7 @@ func getParameter(p string) string {
 }
 
 func readFile(file string) string {
-	f, err := os.Open(file)
+	f, err := os.Open(STATIC_FILES + file)
 	if err != nil {
 		fmt.Println("Error opening file: ", err.Error())
 		return ""
