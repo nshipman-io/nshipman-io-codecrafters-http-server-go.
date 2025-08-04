@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"net"
 	"os"
@@ -12,7 +13,7 @@ import (
 const CLRF = "\r\n"
 
 func getSupportedRoutes() []string {
-	return []string{"/", "echo", "user-agent"}
+	return []string{"/", "echo", "user-agent", "files"}
 }
 
 func main() {
@@ -56,7 +57,7 @@ func handleClient(conn net.Conn) {
 	if slices.Contains(supportedRoutes, basePath) || slices.Contains(supportedRoutes, path) {
 		switch basePath {
 		case "echo":
-			parameter := strings.Split(path, "/")[2]
+			parameter := getParameter(path)
 			res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(parameter)) + CLRF + CLRF + parameter
 		case "user-agent":
 			for _, val := range lines {
@@ -65,6 +66,15 @@ func handleClient(conn net.Conn) {
 					res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: text/plain" + CLRF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CLRF + CLRF + userAgent
 				}
 			}
+		case "files":
+			fileName := getParameter(path)
+			data := readFile(fileName)
+			if len(data) > 0 {
+				res = "HTTP/1.1 200 OK" + CLRF + "Content-Type: application/octet-stream" + CLRF + "Content-Length: " + strconv.Itoa(len(data)) + CLRF + CLRF + data
+			} else {
+				res = "HTTP/1.1 404 Not Found" + CLRF + CLRF
+			}
+
 		default:
 			res = "HTTP/1.1 200 OK" + CLRF + CLRF
 		}
@@ -77,4 +87,29 @@ func handleClient(conn net.Conn) {
 	if err != nil {
 		fmt.Println("Error writing to connection: ", err.Error())
 	}
+}
+
+// Returns /path/{val}
+func getParameter(p string) string {
+	return strings.Split(p, "/")[2]
+}
+
+func readFile(file string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		fmt.Println("Error opening file: ", err.Error())
+		return ""
+	}
+	defer f.Close()
+
+	reader := bufio.NewReader(f)
+	data := make([]byte, 1024)
+	_, err = reader.Read(data)
+	if err != nil {
+		fmt.Println("Error reading from file: ", err.Error())
+		return ""
+	}
+
+	return string(data)
+
 }
