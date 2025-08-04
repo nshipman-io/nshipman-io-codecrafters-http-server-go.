@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"net"
@@ -70,14 +71,26 @@ func handleClient(conn net.Conn, directory string) {
 				}
 			}
 		case "files":
-			fileName := getParameter(path)
-			data := readFile(directory, fileName)
-			if len(data) > 0 {
-				res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
-			} else {
-				res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
+			requestType := strings.Split(lines[0], " ")[0]
+			switch requestType {
+			case "GET":
+				fileName := getParameter(path)
+				data := readFile(directory, fileName)
+				if len(data) > 0 {
+					res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
+				} else {
+					res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
+				}
+			case "POST":
+				fileName := getParameter(path)
+				body := lines[len(lines)-1]
+				err := writeFile(directory, fileName, body)
+				if err != nil {
+					res = "HTTP/1.1 500 Internal Server Error" + CRLF + CRLF
+					return
+				}
+				res = "HTTP/1.1 201 Created" + CRLF + CRLF
 			}
-
 		default:
 			res = "HTTP/1.1 200 OK" + CRLF + CRLF
 		}
@@ -104,4 +117,15 @@ func readFile(directory string, file string) string {
 		return ""
 	}
 	return string(b)
+}
+
+func writeFile(directory string, file string, data string) error {
+	b := []byte(data)
+	cb := bytes.ReplaceAll(b, []byte{'\x00'}, []byte{})
+	err := os.WriteFile(directory+file, cb, 0644)
+	if err != nil {
+		fmt.Println("Error writing file: ", err.Error())
+		return err
+	}
+	return nil
 }
