@@ -11,7 +11,6 @@ import (
 )
 
 const CLRF = "\r\n"
-const STATIC_FILES = ""
 
 func getSupportedRoutes() []string {
 	return []string{"/", "echo", "user-agent", "files"}
@@ -21,6 +20,8 @@ func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Println("Logs from your program will appear here!")
 	directory := flag.String("directory", "", "Directory to serve files from")
+
+	flag.Parse()
 
 	l, err := net.Listen("tcp", "0.0.0.0:4221")
 	if err != nil {
@@ -97,13 +98,10 @@ func getParameter(p string) string {
 }
 
 func readFile(directory string, file string) string {
-
 	b, err := os.ReadFile(directory + file)
 	if err != nil {
 		fmt.Println("Error opening file: ", err.Error())
 		return ""
 	}
-
 	return string(b)
-
 }
