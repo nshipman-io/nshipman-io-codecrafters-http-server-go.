@@ -92,11 +92,15 @@ func handleClient(conn net.Conn, directory string) {
 		case "user-agent":
 			for _, val := range lines {
 				if strings.Contains(strings.ToLower(val), "user-agent") {
-					resObj.ResponseCode = "200"
-					resObj.ResponseMessage = "OK"
-					userAgent := strings.Split(val, " ")[1]
-					resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(userAgent)))
-					resObj.Body = CRLF + CRLF + userAgent
+					colonIndex := strings.Index(val, ":")
+					if colonIndex != -1 {
+						userAgent := strings.TrimSpace(val[colonIndex+1:])
+						resObj.ResponseCode = "200"
+						resObj.ResponseMessage = "OK"
+						resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(userAgent)))
+						resObj.Body = CRLF + CRLF + userAgent
+						break
+					}
 					//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CRLF + CRLF + userAgent
 				}
 			}
