@@ -87,7 +87,6 @@ func handleClient(conn net.Conn, directory string) {
 			if compress == true {
 				resObj.Header = append(resObj.Header, "Content-Encoding: gzip")
 			}
-			//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(parameter)) + CRLF + CRLF + parameter
 
 		case "user-agent":
 			for _, val := range lines {
@@ -101,7 +100,6 @@ func handleClient(conn net.Conn, directory string) {
 						resObj.Body = CRLF + CRLF + userAgent
 						break
 					}
-					//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CRLF + CRLF + userAgent
 				}
 			}
 		case "files":
@@ -115,12 +113,10 @@ func handleClient(conn net.Conn, directory string) {
 					resObj.ResponseMessage = "OK"
 					resObj.Header = append(resObj.Header, "Content-Type: application/octet-stream", "Content-Length: "+strconv.Itoa(len(data)))
 					resObj.Body = CRLF + CRLF + data
-					//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
 				} else {
 					resObj.ResponseCode = "404"
 					resObj.ResponseMessage = "Not Found"
 					resObj.Body = CRLF + CRLF
-					//res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 				}
 			case "POST":
 				fileName := getParameter(path)
@@ -130,26 +126,22 @@ func handleClient(conn net.Conn, directory string) {
 					resObj.ResponseCode = "500"
 					resObj.ResponseMessage = "Internal Server Error"
 					resObj.Body = CRLF + CRLF
-					//res = "HTTP/1.1 500 Internal Server Error" + CRLF + CRLF
 					return
 				}
 				resObj.ResponseCode = "201"
 				resObj.ResponseMessage = "Created"
 				resObj.Body = CRLF + CRLF
-				//res = "HTTP/1.1 201 Created" + CRLF + CRLF
 			}
 		default:
 			resObj.ResponseCode = "200"
 			resObj.ResponseMessage = "OK"
 			resObj.Body = CRLF + CRLF
-			//res = "HTTP/1.1 200 OK" + CRLF + CRLF
 		}
 
 	} else {
 		resObj.ResponseCode = "404"
 		resObj.ResponseMessage = "Not Found"
 		resObj.Body = CRLF + CRLF
-		//res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 	}
 	res = createResponse(resObj)
 	fmt.Println(res)
@@ -191,12 +183,17 @@ func createResponse(res Response) string {
 	return response
 }
 
+/*
+	TODO: Add a struct for tracking supported compression and if supported, append to Header.
+*/
 func checkCompressionScheme(request []string) bool {
 	for _, val := range request {
 		if strings.Contains(val, "Accept-Encoding") {
-			c := strings.TrimSpace(strings.Split(val, ":")[1])
-			if slices.Contains(getSupportedCompression(), c) {
-				return true
+			schemes := strings.Split(strings.Split(val, ":")[1], ",")
+			for _, c := range schemes {
+				if slices.Contains(getSupportedCompression(), strings.TrimSpace(c)) {
+					return true
+				}
 			}
 		}
 	}
