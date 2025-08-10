@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"flag"
 	"fmt"
 	"net"
@@ -16,7 +17,7 @@ type Response struct {
 	ResponseCode    string
 	ResponseMessage string
 	Header          []string
-	Body            string
+	Body            []byte
 }
 
 const CRLF = "\r\n"
@@ -82,11 +83,17 @@ func handleClient(conn net.Conn, directory string) {
 			parameter := getParameter(path)
 			resObj.ResponseCode = "200"
 			resObj.ResponseMessage = "OK"
-			resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(parameter)))
-			resObj.Body = CRLF + CRLF + parameter
+			var contentLength int
 			if compress == true {
+				compressedData := compressBody(parameter)
+				resObj.Body = append([]byte(CRLF+CRLF), compressedData...)
 				resObj.Header = append(resObj.Header, "Content-Encoding: gzip")
+				contentLength = len(compressedData)
+			} else {
+				resObj.Body = []byte(CRLF + CRLF + parameter)
+				contentLength = len(parameter)
 			}
+			resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(contentLength))
 
 		case "user-agent":
 			for _, val := range lines {
@@ -97,7 +104,7 @@ func handleClient(conn net.Conn, directory string) {
 						resObj.ResponseCode = "200"
 						resObj.ResponseMessage = "OK"
 						resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(userAgent)))
-						resObj.Body = CRLF + CRLF + userAgent
+						resObj.Body = []byte(CRLF + CRLF + userAgent)
 						break
 					}
 				}
@@ -112,11 +119,11 @@ func handleClient(conn net.Conn, directory string) {
 					resObj.ResponseCode = "200"
 					resObj.ResponseMessage = "OK"
 					resObj.Header = append(resObj.Header, "Content-Type: application/octet-stream", "Content-Length: "+strconv.Itoa(len(data)))
-					resObj.Body = CRLF + CRLF + data
+					resObj.Body = []byte(CRLF + CRLF + data)
 				} else {
 					resObj.ResponseCode = "404"
 					resObj.ResponseMessage = "Not Found"
-					resObj.Body = CRLF + CRLF
+					resObj.Body = []byte(CRLF + CRLF)
 				}
 			case "POST":
 				fileName := getParameter(path)
@@ -125,23 +132,23 @@ func handleClient(conn net.Conn, directory string) {
 				if err != nil {
 					resObj.ResponseCode = "500"
 					resObj.ResponseMessage = "Internal Server Error"
-					resObj.Body = CRLF + CRLF
+					resObj.Body = []byte(CRLF + CRLF)
 					return
 				}
 				resObj.ResponseCode = "201"
 				resObj.ResponseMessage = "Created"
-				resObj.Body = CRLF + CRLF
+				resObj.Body = []byte(CRLF + CRLF)
 			}
 		default:
 			resObj.ResponseCode = "200"
 			resObj.ResponseMessage = "OK"
-			resObj.Body = CRLF + CRLF
+			resObj.Body = []byte(CRLF + CRLF)
 		}
 
 	} else {
 		resObj.ResponseCode = "404"
 		resObj.ResponseMessage = "Not Found"
-		resObj.Body = CRLF + CRLF
+		resObj.Body = []byte(CRLF + CRLF)
 	}
 	res = createResponse(resObj)
 	fmt.Println(res)
@@ -179,12 +186,12 @@ func writeFile(directory string, file string, data string) error {
 func createResponse(res Response) string {
 	var response string
 
-	response = res.Protocol + " " + res.ResponseCode + " " + res.ResponseMessage + CRLF + strings.Join(res.Header, CRLF) + res.Body
+	response = res.Protocol + " " + res.ResponseCode + " " + res.ResponseMessage + CRLF + strings.Join(res.Header, CRLF) + string(res.Body)
 	return response
 }
 
 /*
-	TODO: Add a struct for tracking supported compression and if supported, append to Header.
+TODO: Add a struct for tracking supported compression and if supported, append to Header.
 */
 func checkCompressionScheme(request []string) bool {
 	for _, val := range request {
@@ -198,4 +205,20 @@ func checkCompressionScheme(request []string) bool {
 		}
 	}
 	return false
+}
+
+func compressBody(body string) []byte {
+	var buf bytes.Buffer
+	g := gzip.NewWriter(&buf)
+	_, err := g.Write([]byte(body))
+	if err != nil {
+		fmt.Println("Error compressing body: ", err.Error())
+		return []byte(body)
+	}
+	err = g.Close()
+	if err != nil {
+		fmt.Println("Error closing gzip writer: ", err.Error())
+		return []byte(body)
+	}
+	return buf.Bytes()
 }
