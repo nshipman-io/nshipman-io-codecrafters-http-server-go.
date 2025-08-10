@@ -11,10 +11,22 @@ import (
 	"strings"
 )
 
+type Response struct {
+	Protocol        string
+	ResponseCode    string
+	ResponseMessage string
+	Header          []string
+	Body            string
+}
+
 const CRLF = "\r\n"
 
 func getSupportedRoutes() []string {
 	return []string{"/", "echo", "user-agent", "files"}
+}
+
+func getSupportedCompression() []string {
+	return []string{"gzip"}
 }
 
 func main() {
@@ -56,18 +68,36 @@ func handleClient(conn net.Conn, directory string) {
 	basePath := strings.Split(path, "/")[1]
 
 	var res string
+	resObj := Response{
+		Protocol: "HTTP/1.1",
+	}
+
 	supportedRoutes := getSupportedRoutes()
+
+	compress := checkCompressionScheme(lines)
 
 	if slices.Contains(supportedRoutes, basePath) || slices.Contains(supportedRoutes, path) {
 		switch basePath {
 		case "echo":
 			parameter := getParameter(path)
-			res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(parameter)) + CRLF + CRLF + parameter
+			resObj.ResponseCode = "200"
+			resObj.ResponseMessage = "OK"
+			resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(parameter)))
+			resObj.Body = CRLF + CRLF + parameter
+			if compress == true {
+				resObj.Header = append(resObj.Header, "Content-Encoding: gzip")
+			}
+			//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(parameter)) + CRLF + CRLF + parameter
+
 		case "user-agent":
 			for _, val := range lines {
 				if strings.Contains(strings.ToLower(val), "user-agent") {
+					resObj.ResponseCode = "200"
+					resObj.ResponseMessage = "OK"
 					userAgent := strings.Split(val, " ")[1]
-					res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CRLF + CRLF + userAgent
+					resObj.Header = append(resObj.Header, "Content-Type: text/plain", "Content-Length: "+strconv.Itoa(len(userAgent)))
+					resObj.Body = CRLF + CRLF + userAgent
+					//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: text/plain" + CRLF + "Content-Length: " + strconv.Itoa(len(userAgent)) + CRLF + CRLF + userAgent
 				}
 			}
 		case "files":
@@ -77,28 +107,48 @@ func handleClient(conn net.Conn, directory string) {
 				fileName := getParameter(path)
 				data := readFile(directory, fileName)
 				if len(data) > 0 {
-					res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
+					resObj.ResponseCode = "200"
+					resObj.ResponseMessage = "OK"
+					resObj.Header = append(resObj.Header, "Content-Type: application/octet-stream", "Content-Length: "+strconv.Itoa(len(data)))
+					resObj.Body = CRLF + CRLF + data
+					//res = "HTTP/1.1 200 OK" + CRLF + "Content-Type: application/octet-stream" + CRLF + "Content-Length: " + strconv.Itoa(len(data)) + CRLF + CRLF + data
 				} else {
-					res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
+					resObj.ResponseCode = "404"
+					resObj.ResponseMessage = "Not Found"
+					resObj.Body = CRLF + CRLF
+					//res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 				}
 			case "POST":
 				fileName := getParameter(path)
 				body := lines[len(lines)-1]
 				err := writeFile(directory, fileName, body)
 				if err != nil {
-					res = "HTTP/1.1 500 Internal Server Error" + CRLF + CRLF
+					resObj.ResponseCode = "500"
+					resObj.ResponseMessage = "Internal Server Error"
+					resObj.Body = CRLF + CRLF
+					//res = "HTTP/1.1 500 Internal Server Error" + CRLF + CRLF
 					return
 				}
-				res = "HTTP/1.1 201 Created" + CRLF + CRLF
+				resObj.ResponseCode = "201"
+				resObj.ResponseMessage = "Created"
+				resObj.Body = CRLF + CRLF
+				//res = "HTTP/1.1 201 Created" + CRLF + CRLF
 			}
 		default:
-			res = "HTTP/1.1 200 OK" + CRLF + CRLF
+			resObj.ResponseCode = "200"
+			resObj.ResponseMessage = "OK"
+			resObj.Body = CRLF + CRLF
+			//res = "HTTP/1.1 200 OK" + CRLF + CRLF
 		}
 
 	} else {
-		res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
+		resObj.ResponseCode = "404"
+		resObj.ResponseMessage = "Not Found"
+		resObj.Body = CRLF + CRLF
+		//res = "HTTP/1.1 404 Not Found" + CRLF + CRLF
 	}
-
+	res = createResponse(resObj)
+	fmt.Println(res)
 	_, err = conn.Write([]byte(res))
 	if err != nil {
 		fmt.Println("Error writing to connection: ", err.Error())
@@ -128,4 +178,23 @@ func writeFile(directory string, file string, data string) error {
 		return err
 	}
 	return nil
+}
+
+func createResponse(res Response) string {
+	var response string
+
+	response = res.Protocol + " " + res.ResponseCode + " " + res.ResponseMessage + CRLF + strings.Join(res.Header, CRLF) + res.Body
+	return response
+}
+
+func checkCompressionScheme(request []string) bool {
+	for _, val := range request {
+		if strings.Contains(val, "Accept-Encoding") {
+			c := strings.TrimSpace(strings.Split(val, ":")[1])
+			if slices.Contains(getSupportedCompression(), c) {
+				return true
+			}
+		}
+	}
+	return false
 }
